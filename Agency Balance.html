@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Scaffolding Equilibrium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #f8fafc; color: #1e293b; font-family: system-ui, -apple-system, sans-serif; }
+        .slider { -webkit-appearance: none; width: 100%; height: 8px; border-radius: 5px; background: #e2e8f0; outline: none; cursor: pointer; }
+        .slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #3b82f6; cursor: pointer; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        .metric-card { transition: all 0.3s ease; }
+        .zpd-gradient {
+            background: linear-gradient(to top right, #fee2e2 0%, #fef3c7 30%, #dcfce7 50%, #fef3c7 70%, #fee2e2 100%);
+        }
+        #zone-map { background: #f1f5f9; position: relative; border-radius: 0.5rem; overflow: hidden; }
+    </style>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const katexOptions = {
+        delimiters: [
+            {left: '\\[', right: '\\]', display: true},
+            {left: '\\(', right: '\\)', display: false},
+            {left: '$$', right: '$$', display: true},
+            {left: '$', right: '$', display: false}
+        ],
+        throwOnError: false,
+        strict: false,
+        trust: true
+    };
+
+    let renderTimeout;
+    function safeRender() {
+        if (renderTimeout) clearTimeout(renderTimeout);
+        renderTimeout = setTimeout(() => {
+            renderMathInElement(document.body, katexOptions);
+        }, 100);
+    }
+
+    renderMathInElement(document.body, katexOptions);
+
+    const observer = new MutationObserver((mutations) => {
+        let shouldRender = false;
+        mutations.forEach((mutation) => {
+            if (mutation.target &&
+                mutation.target.className &&
+                typeof mutation.target.className === 'string' &&
+                mutation.target.className.includes('katex')) {
+                return;
+            }
+            shouldRender = true;
+        });
+
+        if (shouldRender) {
+            safeRender();
+        }
+    });
+
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true
+    });
+
+    setInterval(() => {
+        const text = document.body.innerText;
+        if (text.includes('\\(') || text.includes('$$')) {
+            safeRender();
+        }
+    }, 2000);
+});
+</script>
+</head>
+<body class="p-4 md:p-8 flex items-center justify-center min-h-screen">
+
+<div class="max-w-5xl w-full bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col md:flex-row">
+    
+    <!-- Sidebar: Controls & Formulas -->
+    <div class="w-full md:w-80 bg-slate-50 p-6 border-r border-slate-200">
+        <h1 class="text-2xl font-bold text-slate-800 mb-2">Scaffolding Equilibrium</h1>
+        <p class="text-sm text-slate-500 mb-6 italic">Instructional Design Simulation</p>
+
+        <!-- Controls -->
+        <div class="space-y-8">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2 flex justify-between">
+                    AI Support Level <span id="val-support" class="text-blue-600 font-mono">50</span>
+                </label>
+                <input type="range" id="input-support" min="0" max="100" value="50" class="slider">
+                <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider">Low Support &rarr; High Support</p>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2 flex justify-between">
+                    Task Difficulty <span id="val-difficulty" class="text-orange-600 font-mono">60</span>
+                </label>
+                <input type="range" id="input-difficulty" min="0" max="100" value="60" class="slider">
+                <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider">Easy &rarr; Hard</p>
+            </div>
+        </div>
+
+        <!-- Formulas Section -->
+        <div class="mt-12 space-y-4 border-t border-slate-200 pt-6">
+            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Logic Constraints</h3>
+            <div class="text-[11px] space-y-3 text-slate-600 bg-white p-3 rounded border border-slate-100">
+                <p><strong>Agency:</strong> \( A \approx 1 - \frac{\text{Support}}{\text{Max}} \)</p>
+                <p><strong>Success Rate:</strong> \( SR = \frac{1}{1 + e^{-k(\text{Support} + \text{Ability} - \text{Difficulty})}} \)</p>
+                <p><strong>Learning Progress:</strong> \( LP = A \cdot SR \cdot \Delta D \)</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content: Visualization -->
+    <div class="flex-1 p-6 flex flex-col">
+        
+        <!-- Top Metrics Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div class="metric-card bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
+                <div class="text-xs text-slate-500 font-medium uppercase mb-1">Student Agency</div>
+                <div id="metric-agency" class="text-2xl font-bold text-blue-600">0%</div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2">
+                    <div id="bar-agency" class="h-full bg-blue-500 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="metric-card bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
+                <div class="text-xs text-slate-500 font-medium uppercase mb-1">Success Rate</div>
+                <div id="metric-success" class="text-2xl font-bold text-emerald-600">0%</div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2">
+                    <div id="bar-success" class="h-full bg-emerald-500 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="metric-card bg-white border border-slate-200 p-4 rounded-xl shadow-sm ring-2 ring-indigo-500/20">
+                <div class="text-xs text-slate-500 font-medium uppercase mb-1">Learning Progress</div>
+                <div id="metric-learning" class="text-2xl font-bold text-indigo-600">0%</div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2">
+                    <div id="bar-learning" class="h-full bg-indigo-500 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visual Interaction Area -->
+        <div class="flex-1 flex flex-col">
+            <div class="mb-2 flex justify-between items-end">
+                <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">The Zone of Proximal Development (ZPD) Map</h2>
+                <div id="status-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                    Analyzing...
+                </div>
+            </div>
+            
+            <div id="zone-map" class="w-full h-64 md:h-full min-h-[300px] border border-slate-300">
+                <canvas id="mapCanvas"></canvas>
+            </div>
+            
+            <div class="mt-4 p-4 bg-slate-100 rounded-lg">
+                <p id="insight-text" class="text-sm text-slate-700 leading-relaxed italic">
+                    Move the sliders to observe the equilibrium.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Constants
+    const STUDENT_ABILITY = 30;
+    const MAX_VAL = 100;
+    const K_FACTOR = 0.2; // Steepness of success curve
+
+    // Elements
+    const supportInput = document.getElementById('input-support');
+    const difficultyInput = document.getElementById('input-difficulty');
+    const valSupport = document.getElementById('val-support');
+    const valDifficulty = document.getElementById('val-difficulty');
+    const metricAgency = document.getElementById('metric-agency');
+    const metricSuccess = document.getElementById('metric-success');
+    const metricLearning = document.getElementById('metric-learning');
+    const barAgency = document.getElementById('bar-agency');
+    const barSuccess = document.getElementById('bar-success');
+    const barLearning = document.getElementById('bar-learning');
+    const statusBadge = document.getElementById('status-badge');
+    const insightText = document.getElementById('insight-text');
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function update() {
+        const support = parseInt(supportInput.value);
+        const difficulty = parseInt(difficultyInput.value);
+
+        // Update Labels
+        valSupport.textContent = support;
+        valDifficulty.textContent = difficulty;
+
+        // 1. Student Agency: A = 1 - (S/Max)
+        const agency = 1 - (support / MAX_VAL);
+
+        // 2. Success Rate: Sigmoid based on gap
+        // Success Rate (SR) = 1 / (1 + e^-(k * (Support + Ability - Difficulty)))
+        const gap = support + STUDENT_ABILITY - difficulty;
+        const successRate = 1 / (1 + Math.exp(-K_FACTOR * gap));
+
+        // 3. Learning Progress: LP = A * SR * D_delta
+        // Progressive discovery: Learning only happens if Difficulty > Ability
+        const diffDelta = Math.max(0, difficulty - STUDENT_ABILITY);
+        let learningProgress = agency * successRate * (diffDelta / (MAX_VAL - STUDENT_ABILITY));
+        
+        // Normalize LP for the bar (0-100)
+        const lpPercent = Math.min(100, learningProgress * 100 * 1.5); // 1.5 multiplier for visual clarity
+
+        // Update Metrics
+        metricAgency.textContent = Math.round(agency * 100) + '%';
+        metricSuccess.textContent = Math.round(successRate * 100) + '%';
+        metricLearning.textContent = Math.round(lpPercent) + '%';
+        
+        barAgency.style.width = (agency * 100) + '%';
+        barSuccess.style.width = (successRate * 100) + '%';
+        barLearning.style.width = lpPercent + '%';
+
+        // State Logic & Feedback
+        let state = "";
+        let color = "";
+        let feedback = "";
+
+        if (difficulty <= STUDENT_ABILITY) {
+            state = "Mastered / Boredom";
+            color = "bg-slate-200 text-slate-600";
+            feedback = "The task is already within the student's baseline ability. No new learning is occurring despite success.";
+        } else if (difficulty > (STUDENT_ABILITY + support)) {
+            state = "Frustration Zone";
+            color = "bg-red-100 text-red-700";
+            feedback = "Task difficulty exceeds student ability and current support. Frustration is high, preventing progress.";
+        } else if (agency < 0.2) {
+            state = "Over-Scaffolded";
+            color = "bg-yellow-100 text-yellow-700";
+            feedback = "High AI support has removed student agency. The student completes the task but fails to internalize the skill.";
+        } else {
+            state = "Flow / ZPD";
+            color = "bg-emerald-100 text-emerald-700";
+            feedback = "Optimal balance achieved. The 'productive struggle' within the Zone of Proximal Development maximizes learning.";
+        }
+
+        statusBadge.textContent = state;
+        statusBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${color}`;
+        insightText.textContent = feedback;
+
+        drawMap(support, difficulty);
+    }
+
+    function drawMap(support, difficulty) {
+        const w = canvas.width = canvas.parentElement.clientWidth;
+        const h = canvas.height = canvas.parentElement.clientHeight;
+        const pad = 40;
+
+        // Clear
+        ctx.clearRect(0, 0, w, h);
+
+        // Helper to map 0-100 to canvas coords
+        const mapX = (val) => pad + (val / 100) * (w - 2 * pad);
+        const mapY = (val) => (h - pad) - (val / 100) * (h - 2 * pad);
+
+        // Background Regions
+        // 1. Mastery Zone (D < Ability)
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(pad, mapY(STUDENT_ABILITY), w - 2 * pad, (h - pad) - mapY(STUDENT_ABILITY));
+
+        // 2. ZPD Polygon
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), mapY(STUDENT_ABILITY)); // Start at ability
+        ctx.lineTo(mapX(100), mapY(STUDENT_ABILITY)); // Baseline
+        ctx.lineTo(mapX(100), mapY(STUDENT_ABILITY + 100)); // Max possible ZPD
+        ctx.lineTo(mapX(0), mapY(STUDENT_ABILITY));
+        ctx.fillStyle = '#dcfce788';
+        ctx.fill();
+
+        // Axes
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad, pad); ctx.lineTo(pad, h - pad); // Y
+        ctx.lineTo(w - pad, h - pad); // X
+        ctx.stroke();
+
+        // Grid Labels
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px sans-serif';
+        ctx.fillText('DIFFICULTY', pad - 35, pad + 10, 50);
+        ctx.fillText('SUPPORT', w - pad - 50, h - pad + 15);
+
+        // Baseline Ability Line
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.moveTo(pad, mapY(STUDENT_ABILITY));
+        ctx.lineTo(w - pad, mapY(STUDENT_ABILITY));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillText('Student Baseline Ability', w - 150, mapY(STUDENT_ABILITY) - 5);
+
+        // ZPD Edge Line (D = Ability + Support)
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mapX(0), mapY(STUDENT_ABILITY));
+        ctx.lineTo(mapX(100 - STUDENT_ABILITY), mapY(100));
+        ctx.stroke();
+
+        // Current Position Marker
+        const curX = mapX(support);
+        const curY = mapY(difficulty);
+
+        // Pulse effect for marker
+        const pulse = Math.sin(Date.now() / 200) * 2;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = 'rgba(59, 130, 246, 0.5)';
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(curX, curY, 6 + pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Label current point
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(`(S:${support}, D:${difficulty})`, curX + 10, curY - 10);
+    }
+
+    // Event Listeners
+    supportInput.addEventListener('input', update);
+    difficultyInput.addEventListener('input', update);
+    window.addEventListener('resize', update);
+
+    // Initial Run
+    update();
+    
+    // Animation loop for pulse
+    function animate() {
+        drawMap(parseInt(supportInput.value), parseInt(difficultyInput.value));
+        requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+</script>
+</body>
+</html>
